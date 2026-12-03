@@ -7,10 +7,15 @@ const statusDiv = document.getElementById("status");
 const resultadoBox = document.getElementById("resultadoBox");
 const apiKeyInput = document.getElementById("apiKey");
 
-// Cargar API Key guardada previamente en el teléfono
-apiKeyInput.value = localStorage.getItem("openai_api_key") || "";
-apiKeyInput.addEventListener("change", () => {
-    localStorage.setItem("openai_api_key", apiKeyInput.value.trim());
+// Función para eliminar espacios, saltos de línea y caracteres invisibles al pegar en Android
+function limpiarApiKey(clave) {
+    return clave.replace(/[\s\r\n\t]+/g, "").trim();
+}
+
+apiKeyInput.value = limpiarApiKey(localStorage.getItem("openai_api_key") || "");
+apiKeyInput.addEventListener("input", () => {
+    const limpia = limpiarApiKey(apiKeyInput.value);
+    localStorage.setItem("openai_api_key", limpia);
 });
 
 let mediaRecorder;
@@ -21,26 +26,39 @@ let urlWeb = "";
 
 // --- 1. CONTROL DE GRABACIÓN DE VOZ ---
 btnGrabar.addEventListener("click", async () => {
-    const apiKey = apiKeyInput.value.trim();
-    if (!apiKey) {
-        alert("Por favor ingresa tu API Key de OpenAI primero.");
+    const apiKey = limpiarApiKey(apiKeyInput.value);
+    apiKeyInput.value = apiKey; // Refleja la clave limpia en pantalla
+
+    if (!apiKey || !apiKey.startsWith("sk-")) {
+        alert("Por favor pega una API Key válida de OpenAI (debe empezar por sk-).");
         return;
     }
 
     if (!estaGrabando) {
-        // INICIAR GRABACIÓN
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            mediaRecorder = new MediaRecorder(stream);
+            
+            // Detectar el formato de audio nativo soportado por este Android
+            let mimeType = "audio/webm";
+            let extension = "webm";
+            if (MediaRecorder.isTypeSupported("audio/mp4")) {
+                mimeType = "audio/mp4";
+                extension = "mp4";
+            } else if (MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) {
+                mimeType = "audio/webm;codecs=opus";
+                extension = "webm";
+            }
+
+            mediaRecorder = new MediaRecorder(stream, { mimeType });
             audioChunks = [];
 
             mediaRecorder.ondataavailable = event => {
-                if (event.data.size > 0) audioChunks.push(event.data);
+                if (event.data && event.data.size > 0) audioChunks.push(event.data);
             };
 
             mediaRecorder.onstop = async () => {
-                const audioBlob = new Blob(audioChunks, { type: "audio/webm" });
-                await procesarFlujoCompleto(audioBlob, apiKey);
+                const audioBlob = new Blob(audioChunks, { type: mimeType });
+                await procesarFlujoCompleto(audioBlob, extension, apiKey);
             };
 
             mediaRecorder.start();
@@ -52,10 +70,9 @@ btnGrabar.addEventListener("click", async () => {
             resultadoBox.style.display = "none";
             statusDiv.textContent = "🎙️ Grabando... Dicta tu reporte ahora.";
         } catch (err) {
-            alert("No se pudo acceder al micrófono: " + err.message);
+            alert("Error de micrófono: " + err.message);
         }
     } else {
-        // DETENER GRABACIÓN
         mediaRecorder.stop();
         mediaRecorder.stream.getTracks().forEach(track => track.stop());
         estaGrabando = false;
@@ -65,22 +82,29 @@ btnGrabar.addEventListener("click", async () => {
 });
 
 // --- 2. FLUJO DE IA Y GEOCODIFICACIÓN ---
-async function procesarFlujoCompleto(audioBlob, apiKey) {
+async function procesarFlujoCompleto(audioBlob, extension, apiKey) {
     try {
         // PASO A: Transcribir con Whisper
         statusDiv.textContent = "🔄 Transcribiendo voz...";
         const formData = new FormData();
-        formData.append("file", audioBlob, "audio.webm");
+        formData.append("file", audioBlob, `grabacion.${extension}`);
         formData.append("model", "whisper-1");
         formData.append("language", "es");
 
         const respWhisper = await fetch("https://openai.com", {
             method: "POST",
-            headers: { "Authorization": `Bearer ${apiKey}` },
+            headers: {
+                "Authorization": `Bearer ${apiKey}`
+            },
             body: formData
         });
+
+        if (!respWhisper.ok) {
+            const errTexto = await respWhisper.text();
+            throw new Error(`Whisper (${respWhisper.status}): ${errTexto}`);
+        }
+
         const dataWhisper = await respWhisper.json();
-        if (dataWhisper.error) throw new Error(dataWhisper.error.message);
         const textoTranscrito = dataWhisper.text;
 
         // PASO B: Extraer campos estructurados con GPT-4o-mini
@@ -108,6 +132,12 @@ async function procesarFlujoCompleto(audioBlob, apiKey) {
                 ]
             })
         });
+
+        if (!respGPT.ok) {
+            const errTexto = await respGPT.text();
+            throw new Error(`GPT (${respGPT.status}): ${errTexto}`);
+        }
+
         const dataGPT = await respGPT.json();
         const datos = JSON.parse(dataGPT.choices[0].message.content);
 
@@ -141,7 +171,6 @@ async function procesarFlujoCompleto(audioBlob, apiKey) {
         urlAppMovil = `arcgis-survey123://?itemID=${SURVEY_ITEM_ID}&${queryString}`;
         urlWeb = `https://arcgis.com{SURVEY_ITEM_ID}?${queryString}`;
 
-        // Mostrar resumen en pantalla y habilitar botones de envío
         statusDiv.textContent = "✅ ¡Listo para enviar a Survey123!";
         resultadoBox.style.display = "block";
         resultadoBox.textContent = 
@@ -157,7 +186,7 @@ async function procesarFlujoCompleto(audioBlob, apiKey) {
 
     } catch (error) {
         statusDiv.textContent = "❌ Error al procesar";
-        alert("Error: " + error.message);
+        alert("Detalle del error: " + error.message);
     }
 }
 
