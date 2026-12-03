@@ -1,115 +1,126 @@
 const SURVEY_ITEM_ID = "c9c959a66ee34689ab83b409a99bb64d";
 
+const apiKeyInput = document.getElementById("apiKey");
+const btnToggleKey = document.getElementById("btnToggleKey");
 const btnGrabar = document.getElementById("btnGrabar");
-const btnEnviar = document.getElementById("btnEnviar");
 const btnWeb = document.getElementById("btnWeb");
+const btnDesktop = document.getElementById("btnDesktop");
 const statusDiv = document.getElementById("status");
 const resultadoBox = document.getElementById("resultadoBox");
-const apiKeyInput = document.getElementById("apiKey");
 
-// Función para eliminar espacios, saltos de línea y caracteres invisibles al pegar en Android
-function limpiarApiKey(clave) {
-    return clave.replace(/[\s\r\n\t]+/g, "").trim();
+// --- GESTIÓN DE API KEY VISIBLE / OCULTA ---
+function limpiarKey(k) {
+    return k.replace(/[\s\r\n\t]+/g, "").trim();
 }
 
-apiKeyInput.value = limpiarApiKey(localStorage.getItem("openai_api_key") || "");
+// Cargar clave guardada si existe (visible por defecto para verificar que esté bien pegada)
+apiKeyInput.value = limpiarKey(localStorage.getItem("openai_api_key_pc") || "");
+
 apiKeyInput.addEventListener("input", () => {
-    const limpia = limpiarApiKey(apiKeyInput.value);
-    localStorage.setItem("openai_api_key", limpia);
+    localStorage.setItem("openai_api_key_pc", limpiarKey(apiKeyInput.value));
 });
 
+btnToggleKey.addEventListener("click", () => {
+    if (apiKeyInput.type === "text") {
+        apiKeyInput.type = "password";
+        btnToggleKey.textContent = "👁️ Ver";
+    } else {
+        apiKeyInput.type = "text";
+        btnToggleKey.textContent = "🙈 Ocultar";
+    }
+});
+
+// --- GRABACIÓN DE AUDIO ---
 let mediaRecorder;
 let audioChunks = [];
-let estaGrabando = false;
-let urlAppMovil = "";
-let urlWeb = "";
+let grabando = false;
+let urlGeneradaWeb = "";
+let urlGeneradaDesktop = "";
 
-// --- 1. CONTROL DE GRABACIÓN DE VOZ ---
 btnGrabar.addEventListener("click", async () => {
-    const apiKey = limpiarApiKey(apiKeyInput.value);
-    apiKeyInput.value = apiKey; // Refleja la clave limpia en pantalla
+    const apiKey = limpiarKey(apiKeyInput.value);
+    apiKeyInput.value = apiKey;
 
     if (!apiKey || !apiKey.startsWith("sk-")) {
-        alert("Por favor pega una API Key válida de OpenAI (debe empezar por sk-).");
+        alert("Por favor pega una API Key válida de OpenAI (debe empezar por sk-...).");
+        apiKeyInput.focus();
         return;
     }
 
-    if (!estaGrabando) {
+    if (!grabando) {
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             
-            // Detectar el formato de audio nativo soportado por este Android
+            // Detección automática del formato de audio soportado por el navegador
             let mimeType = "audio/webm";
             let extension = "webm";
-            if (MediaRecorder.isTypeSupported("audio/mp4")) {
-                mimeType = "audio/mp4";
-                extension = "mp4";
-            } else if (MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) {
+            if (MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) {
                 mimeType = "audio/webm;codecs=opus";
                 extension = "webm";
+            } else if (MediaRecorder.isTypeSupported("audio/mp4")) {
+                mimeType = "audio/mp4";
+                extension = "mp4";
             }
 
             mediaRecorder = new MediaRecorder(stream, { mimeType });
             audioChunks = [];
 
-            mediaRecorder.ondataavailable = event => {
-                if (event.data && event.data.size > 0) audioChunks.push(event.data);
+            mediaRecorder.ondataavailable = e => {
+                if (e.data && e.data.size > 0) audioChunks.push(e.data);
             };
 
             mediaRecorder.onstop = async () => {
                 const audioBlob = new Blob(audioChunks, { type: mimeType });
-                await procesarFlujoCompleto(audioBlob, extension, apiKey);
+                await procesarAudio(audioBlob, extension, apiKey);
             };
 
             mediaRecorder.start();
-            estaGrabando = true;
-            btnGrabar.textContent = "⏹️ Detener y Procesar";
+            grabando = true;
+            btnGrabar.textContent = "⏹️ Detener Grabación y Procesar";
             btnGrabar.classList.add("grabando");
-            btnEnviar.style.display = "none";
             btnWeb.style.display = "none";
+            btnDesktop.style.display = "none";
             resultadoBox.style.display = "none";
-            statusDiv.textContent = "🎙️ Grabando... Dicta tu reporte ahora.";
+            statusDiv.textContent = "🎙️ Grabando... Habla al micrófono.";
         } catch (err) {
-            alert("Error de micrófono: " + err.message);
+            alert("No se pudo acceder al micrófono: " + err.message);
         }
     } else {
         mediaRecorder.stop();
-        mediaRecorder.stream.getTracks().forEach(track => track.stop());
-        estaGrabando = false;
+        mediaRecorder.stream.getTracks().forEach(t => t.stop());
+        grabando = false;
         btnGrabar.textContent = "🎙️ Grabar Nuevo Reporte";
         btnGrabar.classList.remove("grabando");
     }
 });
 
-// --- 2. FLUJO DE IA Y GEOCODIFICACIÓN ---
-async function procesarFlujoCompleto(audioBlob, extension, apiKey) {
+// --- PROCESAMIENTO IA + GEOCODIFICACIÓN ESRI ---
+async function procesarAudio(audioBlob, extension, apiKey) {
     try {
-        // PASO A: Transcribir con Whisper
-        statusDiv.textContent = "🔄 Transcribiendo voz...";
+        // 1. Transcribir con Whisper
+        statusDiv.textContent = "🔄 Transcribiendo voz a texto...";
         const formData = new FormData();
         formData.append("file", audioBlob, `grabacion.${extension}`);
         formData.append("model", "whisper-1");
         formData.append("language", "es");
 
-        const respWhisper = await fetch("https://openai.com", {
+        const resWhisper = await fetch("https://openai.com", {
             method: "POST",
-            headers: {
-                "Authorization": `Bearer ${apiKey}`
-            },
+            headers: { "Authorization": `Bearer ${apiKey}` },
             body: formData
         });
 
-        if (!respWhisper.ok) {
-            const errTexto = await respWhisper.text();
-            throw new Error(`Whisper (${respWhisper.status}): ${errTexto}`);
+        if (!resWhisper.ok) {
+            const errTxt = await resWhisper.text();
+            throw new Error(`OpenAI Whisper (${resWhisper.status}): ${errTxt}`);
         }
 
-        const dataWhisper = await respWhisper.json();
-        const textoTranscrito = dataWhisper.text;
+        const dataWhisper = await resWhisper.json();
+        const texto = dataWhisper.text;
 
-        // PASO B: Extraer campos estructurados con GPT-4o-mini
-        statusDiv.textContent = "🧠 Extrayendo campos y dirección...";
-        const respGPT = await fetch("https://openai.com", {
+        // 2. Extraer campos con GPT-4o-mini
+        statusDiv.textContent = "🧠 Extrayendo campos para Survey123...";
+        const resGPT = await fetch("https://openai.com", {
             method: "POST",
             headers: {
                 "Authorization": `Bearer ${apiKey}`,
@@ -121,80 +132,82 @@ async function procesarFlujoCompleto(audioBlob, extension, apiKey) {
                 messages: [
                     {
                         role: "system",
-                        content: `Eres un asistente para ArcGIS Survey123 en Chile. Extrae los datos del texto y devuelve un JSON con estas claves exactas:
+                        content: `Eres un asistente para ArcGIS Survey123 en Chile. Extrae los datos del texto dictado y devuelve estrictamente un JSON con estas claves:
                         - "inspector": string o null
                         - "estado": estrictamente "bueno", "regular", "malo" o null
                         - "cantidad": número entero o null
-                        - "observaciones": string (detalles y número de depto/oficina si aplica)
+                        - "observaciones": string (detalles y número de departamento/oficina si aplica)
                         - "direccion_mapa": string solo con Calle, Número y Comuna (ej: "Carmen 110, Santiago, Chile") o null`
                     },
-                    { role: "user", content: textoTranscrito }
+                    { role: "user", content: texto }
                 ]
             })
         });
 
-        if (!respGPT.ok) {
-            const errTexto = await respGPT.text();
-            throw new Error(`GPT (${respGPT.status}): ${errTexto}`);
+        if (!resGPT.ok) {
+            const errTxt = await resGPT.text();
+            throw new Error(`OpenAI GPT (${resGPT.status}): ${errTxt}`);
         }
 
-        const dataGPT = await respGPT.json();
+        const dataGPT = await resGPT.json();
         const datos = JSON.parse(dataGPT.choices[0].message.content);
 
-        // PASO C: Geocodificar con Esri World Geocoder
+        // 3. Geocodificación oficial de Esri
         let lat = null, lon = null;
         if (datos.direccion_mapa) {
-            statusDiv.textContent = `📍 Ubicando '${datos.direccion_mapa}' en mapa...`;
+            statusDiv.textContent = `📍 Geocodificando '${datos.direccion_mapa}' en Esri...`;
             const urlGeo = `https://arcgis.com{encodeURIComponent(datos.direccion_mapa)}&countryCode=CHL&maxLocations=1&outSR=4326&f=json`;
-            const respGeo = await fetch(urlGeo);
-            const dataGeo = await respGeo.json();
+            const resGeo = await fetch(urlGeo);
+            const dataGeo = await resGeo.json();
             if (dataGeo.candidates && dataGeo.candidates.length > 0) {
                 lon = dataGeo.candidates[0].location.x;
                 lat = dataGeo.candidates[0].location.y;
             }
         }
 
-        // PASO D: Construir URLs de Survey123
+        // 4. Armar parámetros URL para Survey123
         const params = new URLSearchParams();
         if (datos.inspector) params.append("field:inspector", datos.inspector);
         if (datos.estado) params.append("field:estado", datos.estado);
         if (datos.cantidad !== null) params.append("field:cantidad", datos.cantidad);
         if (datos.observaciones) params.append("field:observaciones", datos.observaciones);
-        
+
         if (lat !== null && lon !== null) {
             params.append("field:ubicacion", `${lat} ${lon}`);
-            params.append("center", `${lat},${lon}`);
             params.append("zoom", "18");
         }
 
-        const queryString = params.toString();
-        urlAppMovil = `arcgis-survey123://?itemID=${SURVEY_ITEM_ID}&${queryString}`;
-        urlWeb = `https://arcgis.com{SURVEY_ITEM_ID}?${queryString}`;
+        const query = params.toString();
+        urlGeneradaWeb = `https://arcgis.com{SURVEY_ITEM_ID}?${query}`;
+        urlGeneradaDesktop = `arcgis-survey123://?itemID=${SURVEY_ITEM_ID}&${query}`;
 
-        statusDiv.textContent = "✅ ¡Listo para enviar a Survey123!";
+        // Mostrar resultados y habilitar botones
+        statusDiv.textContent = "✅ ¡Traducción completada! Elige dónde abrir:";
         resultadoBox.style.display = "block";
-        resultadoBox.textContent = 
-            `🗣️ Dictado: "${textoTranscrito}"\n\n` +
+        resultadoBox.textContent =
+            `🗣️ Texto transcrito:\n"${texto}"\n\n` +
             `👤 Inspector: ${datos.inspector || "-"}\n` +
             `📊 Estado: ${datos.estado || "-"}\n` +
             `🔢 Cantidad: ${datos.cantidad ?? "-"}\n` +
-            `📝 Obs: ${datos.observaciones || "-"}\n` +
-            `📍 Coordenadas: ${lat ? `${lat.toFixed(5)}, ${lon.toFixed(5)}` : "No encontrada"}`;
+            `📝 Observaciones: ${datos.observaciones || "-"}\n` +
+            `📍 Dirección mapa: ${datos.direccion_mapa || "-"}\n` +
+            `🌐 Coordenadas: ${lat ? `${lat.toFixed(6)}, ${lon.toFixed(6)}` : "No encontradas"}`;
 
-        btnEnviar.style.display = "block";
         btnWeb.style.display = "block";
+        btnDesktop.style.display = "block";
 
     } catch (error) {
-        statusDiv.textContent = "❌ Error al procesar";
+        statusDiv.textContent = "❌ Error en el proceso";
         alert("Detalle del error: " + error.message);
+        console.error(error);
     }
 }
 
-// --- 3. BOTONES DE ENVÍO AL FORMULARIO ---
-btnEnviar.addEventListener("click", () => {
-    window.location.href = urlAppMovil;
+// --- ACCIONES DE ENVÍO ---
+btnWeb.addEventListener("click", () => {
+    window.open(urlGeneradaWeb, "_blank");
 });
 
-btnWeb.addEventListener("click", () => {
-    window.open(urlWeb, "_blank");
+btnDesktop.addEventListener("click", () => {
+    window.location.href = urlGeneradaDesktop;
 });
