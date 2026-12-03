@@ -428,7 +428,7 @@ btnWeb.addEventListener("click", () => {
 });
 
 btnDesktop.addEventListener("click", () => {
-    if (!urlGeneradaDesktop {
+    if (!urlGeneradaDesktop) {
         statusDiv.textContent = "No existe una URL válida para Survey123 Escritorio.";
         return;
     }
