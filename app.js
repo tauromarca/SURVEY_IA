@@ -3,6 +3,7 @@
 // ============================================================
 
 const SURVEY_ITEM_ID = "c9c959a66ee34689ab83b409a99bb64d";
+const ARCGIS_APP_ID = "veN56Usmfu1511ak";
 
 const apiKeyInput = document.getElementById("apiKey");
 const btnToggleKey = document.getElementById("btnToggleKey");
@@ -33,31 +34,20 @@ btnToggleKey.addEventListener("click", () => {
     }
 });
 
-// Reconocimiento de voz nativo del navegador.
-const SpeechRecognition =
-    window.SpeechRecognition || window.webkitSpeechRecognition;
-
-let recognition = null;
-let grabando = false;
-let textoFinal = "";
-let urlGeneradaWeb = "";
-let urlGeneradaDesktop = "";
-
 // ============================================================
-// AUTENTICACIÓN OAUTH2 ARCGIS ONLINE
+// AUTENTICACIÓN OAUTH2 ARCGIS ONLINE (AL INICIO Y FIJA)
 // Requiere que index.html cargue el ArcGIS Maps SDK for JavaScript
 // y que esté disponible el cargador AMD global require().
 // ============================================================
-const ARCGIS_APP_ID = "veN56Usmfu1511ak";
-let autenticacionArcGIS = null;
+let credencialArcGIS = null;
+let promesaAuthArcGIS = null;
 
-function obtenerTokenArcGIS() {
-    // Reutilizar la misma autenticación durante la sesión.
-    if (autenticacionArcGIS) {
-        return autenticacionArcGIS;
+function iniciarSesionArcGIS() {
+    if (promesaAuthArcGIS) {
+        return promesaAuthArcGIS;
     }
 
-    autenticacionArcGIS = new Promise((resolve, reject) => {
+    promesaAuthArcGIS = new Promise((resolve, reject) => {
         if (typeof window.require !== "function") {
             reject(new Error(
                 "No está cargado el ArcGIS Maps SDK. Verifica index.html e incluye el SDK de ArcGIS."
@@ -78,32 +68,59 @@ function obtenerTokenArcGIS() {
 
                 IdentityManager.registerOAuthInfos([oauthInfo]);
 
-                // Solicita o reutiliza la credencial de ArcGIS Online.
-                IdentityManager.getCredential(
-                    "https://www.arcgis.com/sharing/rest"
-                ).then((credential) => {
-                    if (!credential || !credential.token) {
-                        throw new Error("ArcGIS no entregó un token de autenticación.");
-                    }
-                    console.log("Autenticación ArcGIS correcta.", credential.userId || "");
-                    resolve(credential.token);
-                }).catch((error) => {
-                    // Permitir reintentar la autenticación en una próxima ejecución.
-                    autenticacionArcGIS = null;
-                    reject(error);
-                });
+                // Verifica si ya hay sesión activa (ej. tras redirección OAuth); si no, inicia sesión.
+                IdentityManager.checkSignInStatus("https://www.arcgis.com/sharing/rest")
+                    .catch(() => {
+                        return IdentityManager.getCredential("https://www.arcgis.com/sharing/rest");
+                    })
+                    .then((credential) => {
+                        if (!credential || !credential.token) {
+                            throw new Error("ArcGIS no entregó un token de autenticación.");
+                        }
+                        credencialArcGIS = credential;
+                        console.log("Autenticación ArcGIS fija iniciada:", credential.userId || "");
+                        resolve(credential);
+                    })
+                    .catch((error) => {
+                        promesaAuthArcGIS = null;
+                        credencialArcGIS = null;
+                        reject(error);
+                    });
             } catch (error) {
-                autenticacionArcGIS = null;
+                promesaAuthArcGIS = null;
+                credencialArcGIS = null;
                 reject(error);
             }
         }, (error) => {
-            autenticacionArcGIS = null;
+            promesaAuthArcGIS = null;
+            credencialArcGIS = null;
             reject(error);
         });
     });
 
-    return autenticacionArcGIS;
+    return promesaAuthArcGIS;
 }
+
+// Reutiliza la credencial fija durante toda la ejecución (y renueva solo si expira).
+async function obtenerTokenFijoArcGIS() {
+    if (credencialArcGIS && credencialArcGIS.token && Date.now() < credencialArcGIS.expires) {
+        return credencialArcGIS.token;
+    }
+    const credencial = await iniciarSesionArcGIS();
+    return credencial.token;
+}
+
+// ============================================================
+// RECONOCIMIENTO DE VOZ NATIVO DEL NAVEGADOR
+// ============================================================
+const SpeechRecognition =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
+
+let recognition = null;
+let grabando = false;
+let textoFinal = "";
+let urlGeneradaWeb = "";
+let urlGeneradaDesktop = "";
 
 if (SpeechRecognition) {
     recognition = new SpeechRecognition();
@@ -162,6 +179,25 @@ if (SpeechRecognition) {
         "⚠️ Este navegador no soporta reconocimiento de voz. Utiliza Chrome o Edge.";
 }
 
+// Ejecutar autenticación ArcGIS inmediatamente al cargar el programa
+window.addEventListener("DOMContentLoaded", async () => {
+    btnGrabar.disabled = true;
+    statusDiv.textContent = "🔐 Autenticando con ArcGIS Online...";
+
+    try {
+        const credencial = await iniciarSesionArcGIS();
+        if (SpeechRecognition) {
+            btnGrabar.disabled = false;
+        }
+        statusDiv.textContent =
+            `✅ Sesión ArcGIS activa (${credencial.userId || "conectado"}). Listo para grabar.`;
+    } catch (error) {
+        console.error("Error de autenticación inicial con ArcGIS:", error);
+        statusDiv.textContent =
+            `❌ Error de autenticación ArcGIS: ${error.message}`;
+    }
+});
+
 btnGrabar.addEventListener("click", () => {
     if (!recognition) {
         alert("El navegador no soporta reconocimiento de voz. Utiliza Chrome o Edge.");
@@ -204,12 +240,13 @@ btnGrabar.addEventListener("click", () => {
     }
 });
 
-// Llamada a OpenAI y geocodificación Esri.
+// ============================================================
+// LLAMADA A OPENAI Y GEOCODIFICACIÓN ESRI
+// ============================================================
 async function procesarTextoConIA(texto, apiKey) {
     try {
         statusDiv.textContent = "🧠 Extrayendo campos para Survey123...";
 
-        // Endpoint correcto de la API de OpenAI.
         const resGPT = await fetch(
             "https://api.openai.com/v1/chat/completions",
             {
@@ -256,7 +293,7 @@ No inventes datos que no estén en el dictado.`
         const datos = JSON.parse(contenido);
 
         // ============================================================
-        // GEOCODIFICACIÓN ESRI MEDIANTE OAUTH2
+        // GEOCODIFICACIÓN ESRI USANDO TOKEN FIJO DE SESIÓN
         // ============================================================
         let lat = null;
         let lon = null;
@@ -264,12 +301,9 @@ No inventes datos que no estén en el dictado.`
         let puntajeGeocodificacion = null;
 
         if (datos.direccion_mapa) {
-            statusDiv.textContent =
-                `🔐 Validando sesión con ArcGIS para geocodificar...`;
-
             try {
-                // 1. Obtener token OAuth2 de ArcGIS Online.
-                const tokenArcGIS = await obtenerTokenArcGIS();
+                // 1. Obtener el token fijo de la sesión iniciada al principio.
+                const tokenArcGIS = await obtenerTokenFijoArcGIS();
 
                 // 2. Consultar el servicio World Geocoding.
                 const parametrosGeo = new URLSearchParams({
@@ -318,7 +352,6 @@ No inventes datos que no estén en el dictado.`
                         Number.isFinite(c.location.y))
                     .sort((a, b) => (b.score || 0) - (a.score || 0))[0];
 
-                // Umbral inicial de coincidencia; se puede calibrar con direcciones reales.
                 if (candidato && candidato.score >= 85) {
                     lon = candidato.location.x;
                     lat = candidato.location.y;
@@ -335,14 +368,13 @@ No inventes datos que no estén en el dictado.`
                 }
             } catch (geoError) {
                 console.error(
-                    "Error de autenticación o geocodificación ArcGIS:",
+                    "Error de geocodificación ArcGIS:",
                     geoError
                 );
-                // Se conserva el flujo y Survey123 se puede abrir sin geopoint.
             }
         }
 
-        // Parámetros para Survey123.
+        // Parámetros para Survey123 (solo incluye campos con valor).
         const params = new URLSearchParams();
 
         if (datos.inspector) {
@@ -357,38 +389,18 @@ No inventes datos que no estén en el dictado.`
         if (datos.observaciones) {
             params.append("field:observaciones", datos.observaciones);
         }
-
         if (lat !== null && lon !== null) {
-            // Survey123 geopoint: nombre de campo confirmado por el usuario.
             params.append("field:ubicacion", `${lat} ${lon}`);
         }
 
-        const query = new URLSearchParams({
-            "field:inspector": datos.inspector,
-            "field:estado": datos.estado,
-            "field:cantidad": datos.cantidad,
-            "field:observaciones": datos.observaciones,
-            "field:ubicacion": `${lat} ${lon}`
-        });
-        
         // Reemplazar los signos + por %20
-        const querySurvey123 = query.toString().replace(/\+/g, "%20");
-        
-        urlGeneradaWeb = 
+        const querySurvey123 = params.toString().replace(/\+/g, "%20");
+
+        urlGeneradaWeb =
             `https://survey123.arcgis.com/share/${SURVEY_ITEM_ID}?${querySurvey123}`;
-        
+
         urlGeneradaDesktop =
             `arcgis-survey123://?itemID=${SURVEY_ITEM_ID}&${querySurvey123}`;
-        
-        //const query = params.toString();
-
-        // URL de Survey123 Web corregida.
-       // urlGeneradaWeb =
-       //     `https://survey123.arcgis.com/share/${SURVEY_ITEM_ID}?${query}`;
-
-        // Apertura de Survey123 de escritorio.
-        // urlGeneradaDesktop =
-         //   `arcgis-survey123://?itemID=${SURVEY_ITEM_ID}&${query}`;
 
         statusDiv.textContent =
             "✅ Procesamiento completado. Elige dónde abrir el formulario.";
@@ -407,7 +419,6 @@ No inventes datos que no estén en el dictado.`
                 ? `${lat.toFixed(6)}, ${lon.toFixed(6)}`
                 : "No encontradas"}\n` +
             `📊 URL WEB: ${urlGeneradaWeb} \n`;
-    
 
         btnWeb.style.display = "block";
         btnDesktop.style.display = "block";
@@ -434,4 +445,3 @@ btnDesktop.addEventListener("click", () => {
     }
     window.location.href = urlGeneradaDesktop;
 });
-
