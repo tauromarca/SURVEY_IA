@@ -421,19 +421,17 @@ No inventes datos que no estén en el dictado.`
 
 btnWeb.addEventListener("click", () => {
     if (!urlGeneradaWeb) {
-        textContent = "No existe una URL válida para Survey123 Web.";
+        statusDiv.textContent = "No existe una URL válida para Survey123 Web.";
         return;
     }
-
     window.open(urlGeneradaWeb, "_blank");
 });
 
 btnDesktop.addEventListener("click", () => {
     if (!urlGeneradaDesktop {
-        textContent = "No existe una URL válida para Survey123 Escritorio.";
+        statusDiv.textContent = "No existe una URL válida para Survey123 Escritorio.";
         return;
     }
-
     window.location.href = urlGeneradaDesktop;
 });
 
