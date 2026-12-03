@@ -405,7 +405,9 @@ No inventes datos que no estén en el dictado.`
             (puntajeGeocodificacion !== null ? `🎯 Coincidencia Esri: ${puntajeGeocodificacion}\n` : "") +
             `🌐 Coordenadas: ${lat !== null && lon !== null
                 ? `${lat.toFixed(6)}, ${lon.toFixed(6)}`
-                : "No encontradas"}`;
+                : "No encontradas"}`\n`;
+            📊 URL WEB: ${urlGeneradaWeb} \n` +
+    
 
         btnWeb.style.display = "block";
         btnDesktop.style.display = "block";
@@ -418,13 +420,20 @@ No inventes datos que no estén en el dictado.`
 }
 
 btnWeb.addEventListener("click", () => {
-    if (urlGeneradaWeb) {
-        window.open(urlGeneradaWeb, "_blank", "noopener");
+    if (!urlWeb) {
+        status.textContent = "No existe una URL válida para Survey123 Web.";
+        return;
     }
+
+    window.open(urlWeb, "_blank");
 });
 
 btnDesktop.addEventListener("click", () => {
-    if (urlGeneradaDesktop) {
-        window.location.href = urlGeneradaDesktop;
+    if (!urlDesktop) {
+        status.textContent = "No existe una URL válida para Survey123 Escritorio.";
+        return;
     }
+
+    window.location.href = urlDesktop;
 });
+
