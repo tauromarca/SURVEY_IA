@@ -43,6 +43,68 @@ let textoFinal = "";
 let urlGeneradaWeb = "";
 let urlGeneradaDesktop = "";
 
+// ============================================================
+// AUTENTICACIÓN OAUTH2 ARCGIS ONLINE
+// Requiere que index.html cargue el ArcGIS Maps SDK for JavaScript
+// y que esté disponible el cargador AMD global require().
+// ============================================================
+const ARCGIS_APP_ID = "aeNAdAP7A0xhb786";
+let autenticacionArcGIS = null;
+
+function obtenerTokenArcGIS() {
+    // Reutilizar la misma autenticación durante la sesión.
+    if (autenticacionArcGIS) {
+        return autenticacionArcGIS;
+    }
+
+    autenticacionArcGIS = new Promise((resolve, reject) => {
+        if (typeof window.require !== "function") {
+            reject(new Error(
+                "No está cargado el ArcGIS Maps SDK. Verifica index.html e incluye el SDK de ArcGIS."
+            ));
+            return;
+        }
+
+        window.require([
+            "esri/identity/OAuthInfo",
+            "esri/identity/IdentityManager"
+        ], (OAuthInfo, IdentityManager) => {
+            try {
+                const oauthInfo = new OAuthInfo({
+                    appId: ARCGIS_APP_ID,
+                    portalUrl: "https://www.arcgis.com",
+                    popup: false
+                });
+
+                IdentityManager.registerOAuthInfos([oauthInfo]);
+
+                // Solicita o reutiliza la credencial de ArcGIS Online.
+                IdentityManager.getCredential(
+                    "https://www.arcgis.com/sharing/rest"
+                ).then((credential) => {
+                    if (!credential || !credential.token) {
+                        throw new Error("ArcGIS no entregó un token de autenticación.");
+                    }
+                    console.log("Autenticación ArcGIS correcta.", credential.userId || "");
+                    resolve(credential.token);
+                }).catch((error) => {
+                    // Permitir reintentar la autenticación en una próxima ejecución.
+                    autenticacionArcGIS = null;
+                    reject(error);
+                });
+            } catch (error) {
+                autenticacionArcGIS = null;
+                reject(error);
+            }
+        }, (error) => {
+            autenticacionArcGIS = null;
+            reject(error);
+        });
+    });
+
+    return autenticacionArcGIS;
+}
+
 if (SpeechRecognition) {
     recognition = new SpeechRecognition();
     recognition.lang = "es-CL";
@@ -193,21 +255,40 @@ No inventes datos que no estén en el dictado.`
 
         const datos = JSON.parse(contenido);
 
-        // Geocodificación de Esri. Si no se obtiene coordenada, el formulario
-        // igualmente se puede abrir sin completar el campo de ubicación.
+        // ============================================================
+        // GEOCODIFICACIÓN ESRI MEDIANTE OAUTH2
+        // ============================================================
         let lat = null;
         let lon = null;
+        let direccionEncontrada = "";
+        let puntajeGeocodificacion = null;
 
         if (datos.direccion_mapa) {
             statusDiv.textContent =
-                `📍 Geocodificando "${datos.direccion_mapa}" en Esri...`;
-
-            const urlGeo =
-                "https://geocode-api.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?" +
-                `SingleLine=${encodeURIComponent(datos.direccion_mapa)}` +
-                "&countryCode=CHL&maxLocations=1&outSR=4326&f=json";
+                `🔐 Validando sesión con ArcGIS para geocodificar...`;
 
             try {
+                // 1. Obtener token OAuth2 de ArcGIS Online.
+                const tokenArcGIS = await obtenerTokenArcGIS();
+
+                // 2. Consultar el servicio World Geocoding.
+                const parametrosGeo = new URLSearchParams({
+                    SingleLine: datos.direccion_mapa,
+                    countryCode: "CHL",
+                    maxLocations: "5",
+                    outSR: "4326",
+                    outFields: "Addr_type,Match_addr",
+                    f: "json",
+                    token: tokenArcGIS
+                });
+
+                const urlGeo =
+                    "https://geocode-api.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?" +
+                    parametrosGeo.toString();
+
+                statusDiv.textContent =
+                    `📍 Buscando dirección: ${datos.direccion_mapa}`;
+
                 const resGeo = await fetch(urlGeo);
 
                 if (!resGeo.ok) {
@@ -215,20 +296,49 @@ No inventes datos que no estén en el dictado.`
                 }
 
                 const dataGeo = await resGeo.json();
+                console.log("Respuesta de geocodificación Esri:", dataGeo);
 
                 if (dataGeo.error) {
                     throw new Error(
-                        dataGeo.error.message || "Error del servicio de geocodificación."
+                        `${dataGeo.error.message || "Error de geocodificación"} ` +
+                        (dataGeo.error.details || []).join(" ")
                     );
                 }
 
-                if (dataGeo.candidates && dataGeo.candidates.length > 0) {
-                    lon = dataGeo.candidates[0].location.x;
-                    lat = dataGeo.candidates[0].location.y;
+                const candidatos = Array.isArray(dataGeo.candidates)
+                    ? dataGeo.candidates
+                    : [];
+
+                console.log("Candidatos Esri:", candidatos);
+
+                // Se selecciona el candidato con mayor puntaje.
+                const candidato = candidatos
+                    .filter(c => c.location &&
+                        Number.isFinite(c.location.x) &&
+                        Number.isFinite(c.location.y))
+                    .sort((a, b) => (b.score || 0) - (a.score || 0))[0];
+
+                // Umbral inicial de coincidencia; se puede calibrar con direcciones reales.
+                if (candidato && candidato.score >= 85) {
+                    lon = candidato.location.x;
+                    lat = candidato.location.y;
+                    direccionEncontrada = candidato.address || "";
+                    puntajeGeocodificacion = candidato.score;
+
+                    console.log("Dirección encontrada:", direccionEncontrada);
+                    console.log("Puntaje de coincidencia:", puntajeGeocodificacion);
+                } else {
+                    console.warn(
+                        "No se encontró una coincidencia con puntaje >= 85.",
+                        candidatos
+                    );
                 }
             } catch (geoError) {
-                console.warn("No se pudo geocodificar la dirección:", geoError);
-                // No detenemos el flujo: Survey123 se abre sin coordenadas.
+                console.error(
+                    "Error de autenticación o geocodificación ArcGIS:",
+                    geoError
+                );
+                // Se conserva el flujo y Survey123 se puede abrir sin geopoint.
             }
         }
 
@@ -249,8 +359,8 @@ No inventes datos que no estén en el dictado.`
         }
 
         if (lat !== null && lon !== null) {
+            // Survey123 geopoint: nombre de campo confirmado por el usuario.
             params.append("field:ubicacion", `${lat} ${lon}`);
-            params.append("zoom", "18");
         }
 
         const query = params.toString();
@@ -274,6 +384,8 @@ No inventes datos que no estén en el dictado.`
             `🔢 Cantidad: ${datos.cantidad ?? "-"}\n` +
             `📝 Observaciones: ${datos.observaciones || "-"}\n` +
             `📍 Dirección mapa: ${datos.direccion_mapa || "-"}\n` +
+            (direccionEncontrada ? `📌 Dirección Esri: ${direccionEncontrada}\n` : "") +
+            (puntajeGeocodificacion !== null ? `🎯 Coincidencia Esri: ${puntajeGeocodificacion}\n` : "") +
             `🌐 Coordenadas: ${lat !== null && lon !== null
                 ? `${lat.toFixed(6)}, ${lon.toFixed(6)}`
                 : "No encontradas"}`;
