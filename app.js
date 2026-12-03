@@ -8,14 +8,11 @@ const btnDesktop = document.getElementById("btnDesktop");
 const statusDiv = document.getElementById("status");
 const resultadoBox = document.getElementById("resultadoBox");
 
-// --- GESTIÓN DE API KEY VISIBLE / OCULTA ---
 function limpiarKey(k) {
     return k.replace(/[\s\r\n\t]+/g, "").trim();
 }
 
-// Cargar clave guardada si existe (visible por defecto para verificar que esté bien pegada)
 apiKeyInput.value = limpiarKey(localStorage.getItem("openai_api_key_pc") || "");
-
 apiKeyInput.addEventListener("input", () => {
     localStorage.setItem("openai_api_key_pc", limpiarKey(apiKeyInput.value));
 });
@@ -30,95 +27,87 @@ btnToggleKey.addEventListener("click", () => {
     }
 });
 
-// --- GRABACIÓN DE AUDIO ---
-let mediaRecorder;
-let audioChunks = [];
+// --- RECONOCIMIENTO DE VOZ NATIVO DEL NAVEGADOR (SIN BLOQUEO CORS) ---
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition;
 let grabando = false;
+let textoFinal = "";
 let urlGeneradaWeb = "";
 let urlGeneradaDesktop = "";
 
-btnGrabar.addEventListener("click", async () => {
+if (SpeechRecognition) {
+    recognition = new SpeechRecognition();
+    recognition.lang = "es-CL"; // Español de Chile
+    recognition.continuous = true;
+    recognition.interimResults = true;
+
+    recognition.onresult = (event) => {
+        let interino = "";
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+            if (event.results[i].isFinal) {
+                textoFinal += event.results[i][0].transcript + " ";
+            } else {
+                interino += event.results[i][0].transcript;
+            }
+        }
+        statusDiv.textContent = `🎙️ Escuchando: "${textoFinal + interino}"`;
+    };
+
+    recognition.onerror = (event) => {
+        grabando = false;
+        btnGrabar.textContent = "🎙️ Iniciar Grabación de Voz";
+        btnGrabar.classList.remove("grabando");
+        alert("Error de micrófono: " + event.error);
+    };
+
+    recognition.onend = async () => {
+        if (grabando) {
+            // Si se detuvo solo por silencio, lo reiniciamos hasta que presiones Detener
+            recognition.start();
+            return;
+        }
+        if (textoFinal.trim().length > 0) {
+            const apiKey = limpiarKey(apiKeyInput.value);
+            await procesarTextoConIA(textoFinal.trim(), apiKey);
+        } else {
+            statusDiv.textContent = "⚠️ No se detectó voz. Intenta nuevamente.";
+        }
+    };
+} else {
+    alert("Tu navegador no soporta reconocimiento de voz nativo. Usa Google Chrome o Microsoft Edge.");
+}
+
+btnGrabar.addEventListener("click", () => {
     const apiKey = limpiarKey(apiKeyInput.value);
     apiKeyInput.value = apiKey;
 
     if (!apiKey || !apiKey.startsWith("sk-")) {
-        alert("Por favor pega una API Key válida de OpenAI (debe empezar por sk-...).");
+        alert("Por favor pega una API Key válida de OpenAI (empieza con sk-...).");
         apiKeyInput.focus();
         return;
     }
 
     if (!grabando) {
-        try {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            
-            // Detección automática del formato de audio soportado por el navegador
-            let mimeType = "audio/webm";
-            let extension = "webm";
-            if (MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) {
-                mimeType = "audio/webm;codecs=opus";
-                extension = "webm";
-            } else if (MediaRecorder.isTypeSupported("audio/mp4")) {
-                mimeType = "audio/mp4";
-                extension = "mp4";
-            }
-
-            mediaRecorder = new MediaRecorder(stream, { mimeType });
-            audioChunks = [];
-
-            mediaRecorder.ondataavailable = e => {
-                if (e.data && e.data.size > 0) audioChunks.push(e.data);
-            };
-
-            mediaRecorder.onstop = async () => {
-                const audioBlob = new Blob(audioChunks, { type: mimeType });
-                await procesarAudio(audioBlob, extension, apiKey);
-            };
-
-            mediaRecorder.start();
-            grabando = true;
-            btnGrabar.textContent = "⏹️ Detener Grabación y Procesar";
-            btnGrabar.classList.add("grabando");
-            btnWeb.style.display = "none";
-            btnDesktop.style.display = "none";
-            resultadoBox.style.display = "none";
-            statusDiv.textContent = "🎙️ Grabando... Habla al micrófono.";
-        } catch (err) {
-            alert("No se pudo acceder al micrófono: " + err.message);
-        }
+        textoFinal = "";
+        grabando = true;
+        btnGrabar.textContent = "⏹️ Detener y Procesar";
+        btnGrabar.classList.add("grabando");
+        btnWeb.style.display = "none";
+        btnDesktop.style.display = "none";
+        resultadoBox.style.display = "none";
+        statusDiv.textContent = "🎙️ Habla ahora...";
+        recognition.start();
     } else {
-        mediaRecorder.stop();
-        mediaRecorder.stream.getTracks().forEach(t => t.stop());
         grabando = false;
         btnGrabar.textContent = "🎙️ Grabar Nuevo Reporte";
         btnGrabar.classList.remove("grabando");
+        recognition.stop();
     }
 });
 
-// --- PROCESAMIENTO IA + GEOCODIFICACIÓN ESRI ---
-async function procesarAudio(audioBlob, extension, apiKey) {
+// --- PROCESAMIENTO IA (SOLO TEXTO) + GEOCODIFICACIÓN ESRI ---
+async function procesarTextoConIA(texto, apiKey) {
     try {
-        // 1. Transcribir con Whisper
-        statusDiv.textContent = "🔄 Transcribiendo voz a texto...";
-        const formData = new FormData();
-        formData.append("file", audioBlob, `grabacion.${extension}`);
-        formData.append("model", "whisper-1");
-        formData.append("language", "es");
-
-        const resWhisper = await fetch("https://openai.com", {
-            method: "POST",
-            headers: { "Authorization": `Bearer ${apiKey}` },
-            body: formData
-        });
-
-        if (!resWhisper.ok) {
-            const errTxt = await resWhisper.text();
-            throw new Error(`OpenAI Whisper (${resWhisper.status}): ${errTxt}`);
-        }
-
-        const dataWhisper = await resWhisper.json();
-        const texto = dataWhisper.text;
-
-        // 2. Extraer campos con GPT-4o-mini
         statusDiv.textContent = "🧠 Extrayendo campos para Survey123...";
         const resGPT = await fetch("https://openai.com", {
             method: "POST",
@@ -152,7 +141,7 @@ async function procesarAudio(audioBlob, extension, apiKey) {
         const dataGPT = await resGPT.json();
         const datos = JSON.parse(dataGPT.choices[0].message.content);
 
-        // 3. Geocodificación oficial de Esri
+        // Geocodificación oficial de Esri
         let lat = null, lon = null;
         if (datos.direccion_mapa) {
             statusDiv.textContent = `📍 Geocodificando '${datos.direccion_mapa}' en Esri...`;
@@ -165,7 +154,7 @@ async function procesarAudio(audioBlob, extension, apiKey) {
             }
         }
 
-        // 4. Armar parámetros URL para Survey123
+        // Armar parámetros URL para Survey123
         const params = new URLSearchParams();
         if (datos.inspector) params.append("field:inspector", datos.inspector);
         if (datos.estado) params.append("field:estado", datos.estado);
@@ -181,7 +170,6 @@ async function procesarAudio(audioBlob, extension, apiKey) {
         urlGeneradaWeb = `https://arcgis.com{SURVEY_ITEM_ID}?${query}`;
         urlGeneradaDesktop = `arcgis-survey123://?itemID=${SURVEY_ITEM_ID}&${query}`;
 
-        // Mostrar resultados y habilitar botones
         statusDiv.textContent = "✅ ¡Traducción completada! Elige dónde abrir:";
         resultadoBox.style.display = "block";
         resultadoBox.textContent =
@@ -203,7 +191,6 @@ async function procesarAudio(audioBlob, extension, apiKey) {
     }
 }
 
-// --- ACCIONES DE ENVÍO ---
 btnWeb.addEventListener("click", () => {
     window.open(urlGeneradaWeb, "_blank");
 });
