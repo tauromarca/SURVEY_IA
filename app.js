@@ -48,7 +48,7 @@ let urlGeneradaDesktop = "";
 // Requiere que index.html cargue el ArcGIS Maps SDK for JavaScript
 // y que esté disponible el cargador AMD global require().
 // ============================================================
-const ARCGIS_APP_ID = "aeNAdAP7A0xhb786";
+const ARCGIS_APP_ID = "veN56Usmfu1511ak";
 let autenticacionArcGIS = null;
 
 function obtenerTokenArcGIS() {
