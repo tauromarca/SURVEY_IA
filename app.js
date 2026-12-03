@@ -374,7 +374,7 @@ No inventes datos que no estén en el dictado.`
         // Reemplazar los signos + por %20
         const querySurvey123 = query.toString().replace(/\+/g, "%20");
         
-        const urlGeneradaWeb =
+        const urlGeneradaWeb = 
             `https://survey123.arcgis.com/share/${SURVEY_ITEM_ID}?${querySurvey123}`;
         
         const urlGeneradaDesktop =
@@ -387,7 +387,7 @@ No inventes datos que no estén en el dictado.`
        //     `https://survey123.arcgis.com/share/${SURVEY_ITEM_ID}?${query}`;
 
         // Apertura de Survey123 de escritorio.
-        //urlGeneradaDesktop =
+        // urlGeneradaDesktop =
          //   `arcgis-survey123://?itemID=${SURVEY_ITEM_ID}&${query}`;
 
         statusDiv.textContent =
