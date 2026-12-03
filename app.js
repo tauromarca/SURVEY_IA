@@ -363,15 +363,32 @@ No inventes datos que no estén en el dictado.`
             params.append("field:ubicacion", `${lat} ${lon}`);
         }
 
-        const query = params.toString();
+        const query = new URLSearchParams({
+            "field:inspector": datos.inspector,
+            "field:estado": datos.estado,
+            "field:cantidad": datos.cantidad,
+            "field:observaciones": datos.observaciones,
+            "field:ubicacion": `${lat} ${lon}`
+        });
+        
+        // Reemplazar los signos + por %20
+        const querySurvey123 = query.toString().replace(/\+/g, "%20");
+        
+        const urlGeneradaWeb =
+            `https://survey123.arcgis.com/share/${SURVEY_ITEM_ID}?${querySurvey123}`;
+        
+        const urlGeneradaDesktop =
+            `arcgis-survey123://?itemID=${SURVEY_ITEM_ID}&${querySurvey123}`;
+        
+        //const query = params.toString();
 
         // URL de Survey123 Web corregida.
-        urlGeneradaWeb =
-            `https://survey123.arcgis.com/share/${SURVEY_ITEM_ID}?${query}`;
+       // urlGeneradaWeb =
+       //     `https://survey123.arcgis.com/share/${SURVEY_ITEM_ID}?${query}`;
 
         // Apertura de Survey123 de escritorio.
-        urlGeneradaDesktop =
-            `arcgis-survey123://?itemID=${SURVEY_ITEM_ID}&${query}`;
+        //urlGeneradaDesktop =
+         //   `arcgis-survey123://?itemID=${SURVEY_ITEM_ID}&${query}`;
 
         statusDiv.textContent =
             "✅ Procesamiento completado. Elige dónde abrir el formulario.";
