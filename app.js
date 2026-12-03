@@ -374,10 +374,10 @@ No inventes datos que no estén en el dictado.`
         // Reemplazar los signos + por %20
         const querySurvey123 = query.toString().replace(/\+/g, "%20");
         
-        const urlGeneradaWeb = 
+        urlGeneradaWeb = 
             `https://survey123.arcgis.com/share/${SURVEY_ITEM_ID}?${querySurvey123}`;
         
-        const urlGeneradaDesktop =
+        urlGeneradaDesktop =
             `arcgis-survey123://?itemID=${SURVEY_ITEM_ID}&${querySurvey123}`;
         
         //const query = params.toString();
@@ -405,8 +405,8 @@ No inventes datos que no estén en el dictado.`
             (puntajeGeocodificacion !== null ? `🎯 Coincidencia Esri: ${puntajeGeocodificacion}\n` : "") +
             `🌐 Coordenadas: ${lat !== null && lon !== null
                 ? `${lat.toFixed(6)}, ${lon.toFixed(6)}`
-                : "No encontradas"}`\n`; +
-            📊 URL WEB: ${urlGeneradaWeb} \n` 
+                : "No encontradas"}\n` +
+            `📊 URL WEB: ${urlGeneradaWeb} \n`;
     
 
         btnWeb.style.display = "block";
@@ -421,7 +421,7 @@ No inventes datos que no estén en el dictado.`
 
 btnWeb.addEventListener("click", () => {
     if (!urlGeneradaWeb) {
-        status.textContent = "No existe una URL válida para Survey123 Web.";
+        textContent = "No existe una URL válida para Survey123 Web.";
         return;
     }
 
@@ -430,7 +430,7 @@ btnWeb.addEventListener("click", () => {
 
 btnDesktop.addEventListener("click", () => {
     if (!urlGeneradaDesktop {
-        status.textContent = "No existe una URL válida para Survey123 Escritorio.";
+        textContent = "No existe una URL válida para Survey123 Escritorio.";
         return;
     }
 
