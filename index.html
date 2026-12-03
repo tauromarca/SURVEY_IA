@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Voz a Survey123 - Escritorio y Web</title>
     <style>
+        * { box-sizing: border-box; }
+
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             background-color: #eef2f6;
@@ -13,6 +15,7 @@
             display: flex;
             justify-content: center;
         }
+
         .card {
             background: white;
             max-width: 520px;
@@ -21,7 +24,9 @@
             border-radius: 16px;
             box-shadow: 0 6px 18px rgba(0,0,0,0.08);
         }
+
         h2 { margin-top: 0; color: #1a202c; text-align: center; }
+
         .config-box {
             background: #f8fafc;
             border: 1px solid #cbd5e1;
@@ -29,19 +34,23 @@
             border-radius: 10px;
             margin-bottom: 20px;
         }
+
         .key-row {
             display: flex;
             gap: 8px;
             margin-top: 8px;
         }
+
         input[type="text"], input[type="password"] {
             flex: 1;
+            min-width: 0;
             padding: 10px;
             font-family: monospace;
             font-size: 0.95em;
             border: 1px solid #94a3b8;
             border-radius: 6px;
         }
+
         .btn-ojo {
             padding: 0 14px;
             background: #e2e8f0;
@@ -52,10 +61,11 @@
             font-weight: 600;
             white-space: nowrap;
         }
+
         .btn-main {
             width: 100%;
             padding: 16px;
-            font-size: 1.1em;
+            font-size: 1.05em;
             font-weight: bold;
             border: none;
             border-radius: 10px;
@@ -63,17 +73,26 @@
             margin-bottom: 12px;
             transition: opacity 0.2s;
         }
+
         .btn-main:hover { opacity: 0.92; }
+        .btn-main:disabled { opacity: 0.5; cursor: not-allowed; }
+
         #btnGrabar { background-color: #dc2626; color: white; }
-        #btnGrabar.grabando { background-color: #2563eb; animation: pulse 1.4s infinite; }
+        #btnGrabar.grabando {
+            background-color: #2563eb;
+            animation: pulse 1.4s infinite;
+        }
         #btnWeb { background-color: #16a34a; color: white; display: none; }
         #btnDesktop { background-color: #0284c7; color: white; display: none; }
+
         .status {
             text-align: center;
             color: #334155;
             font-weight: 600;
             margin: 12px 0;
+            line-height: 1.5;
         }
+
         .resultado {
             background: #f1f5f9;
             border-left: 4px solid #2563eb;
@@ -83,8 +102,21 @@
             font-size: 0.95em;
             line-height: 1.5;
             white-space: pre-wrap;
+            overflow-wrap: anywhere;
             display: none;
         }
+
+        .aviso {
+            color: #92400e;
+            background: #fffbeb;
+            border: 1px solid #fcd34d;
+            border-radius: 8px;
+            padding: 10px;
+            font-size: 0.82em;
+            line-height: 1.4;
+            margin-top: 12px;
+        }
+
         @keyframes pulse {
             0% { opacity: 1; }
             50% { opacity: 0.65; }
@@ -97,27 +129,31 @@
 <div class="card">
     <h2>🎙️ Inspección por Voz → Survey123</h2>
 
-    <!-- INGRESO Y VISUALIZACIÓN DE API KEY -->
     <div class="config-box">
         <label for="apiKey"><strong>1. Ingresa tu OpenAI API Key:</strong></label>
         <div class="key-row">
-            <input type="text" id="apiKey" placeholder="sk-proj-...">
-            <button type="button" id="btnToggleKey" class="btn-ojo">🙈 Ocultar</button>
+            <input type="password" id="apiKey" placeholder="sk-proj-..." autocomplete="off">
+            <button type="button" id="btnToggleKey" class="btn-ojo">👁️ Ver</button>
         </div>
         <small style="color: #64748b; display: block; margin-top: 6px;">
-            Se guarda localmente en tu navegador para futuros usos.
+            Se guarda localmente en este navegador para futuros usos.
         </small>
+        <div class="aviso">
+            Seguridad: esta versión realiza la llamada a OpenAI desde el navegador.
+            La API Key queda accesible para quien pueda inspeccionar el navegador.
+            Para uso institucional o compartido, utiliza un backend (por ejemplo,
+            Cloudflare Worker) que mantenga la clave en el servidor.
+        </div>
     </div>
 
-    <!-- BOTÓN 1: GRABAR -->
     <button id="btnGrabar" class="btn-main">🎙️ Iniciar Grabación de Voz</button>
-    
-    <div id="status" class="status">Listo. Haz clic en el botón rojo para dictar.</div>
 
-    <!-- RESUMEN DE LO TRADUCIDO -->
+    <div id="status" class="status">
+        Listo. Haz clic en el botón rojo para dictar.
+    </div>
+
     <div id="resultadoBox" class="resultado"></div>
 
-    <!-- BOTONES DE ENVÍO -->
     <button id="btnWeb" class="btn-main">🌐 Enviar a Survey123 Web</button>
     <button id="btnDesktop" class="btn-main">💻 Abrir en Survey123 Escritorio</button>
 </div>
