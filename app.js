@@ -264,7 +264,11 @@ async function procesarTextoConIA(texto, apiKey) {
                             content: `Eres un asistente para ArcGIS Survey123 en Chile.
 Extrae los datos del texto dictado y devuelve exclusivamente un objeto JSON válido
 con estas claves:
+- "comuna": string de la comuna de Chile
+- "region": string que debes obtener la region de Chile que pertenece la comuna, esto es, si la comuna es El Bosque su region es Region Metropolitana  
+" "provincia": string que debes obtener la provincia de Chile que pertenece la comuna, esto es, si la comuna es camarones su provicnia es Arica  
 - "inspector": nombre del inspector como string o null
+- "rut_inspector": rut del inspector como string o null, ejemplo, 19647515-K
 - "estado": estrictamente "bueno", "regular", "malo" o null
 - "cantidad": número entero o null
 - "observaciones": string con detalles y número de departamento/oficina si aplica
@@ -380,6 +384,19 @@ No inventes datos que no estén en el dictado.`
         if (datos.inspector) {
             params.append("field:inspector", datos.inspector);
         }
+        if (datos.rut_inspector) {
+            params.append("field:rut_inspector", datos.rut_inspector);
+        }
+        if (datos.region) {
+            params.append("field:region", datos.region);
+        }
+        if (datos.provincia) {
+            params.append("field:provincia", datos.region);
+        }
+        if (datos.comuna) {
+            params.append("field:comuna", datos.region);
+        }
+
         if (datos.estado) {
             params.append("field:estado", datos.estado);
         }
@@ -409,7 +426,8 @@ No inventes datos que no estén en el dictado.`
         resultadoBox.textContent =
             `🗣️ Texto transcrito:\n"${texto}"\n\n` +
             `👤 Inspector: ${datos.inspector || "-"}\n` +
-            `📊 Estado: ${datos.estado || "-"}\n` +
+            `📊 Region: ${datos.region || "-"}\n` +
+            `📊 Comuna: ${datos.comuna || "-"}\n` +
             `🔢 Cantidad: ${datos.cantidad ?? "-"}\n` +
             `📝 Observaciones: ${datos.observaciones || "-"}\n` +
             `📍 Dirección mapa: ${datos.direccion_mapa || "-"}\n` +
