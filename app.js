@@ -391,10 +391,10 @@ No inventes datos que no estén en el dictado.`
             params.append("field:region", datos.region);
         }
         if (datos.provincia) {
-            params.append("field:provincia", datos.region);
+            params.append("field:provincia", datos.provincia);
         }
         if (datos.comuna) {
-            params.append("field:comuna", datos.region);
+            params.append("field:comuna", datos.comuna);
         }
 
         if (datos.estado) {
