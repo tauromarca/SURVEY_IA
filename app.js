@@ -784,16 +784,16 @@ No inventes datos que no estén en el dictado.`
   }
   
   // Datos territoriales
-  if (datos.codigo_region) {
-      params.append("field:codigo_region", datos.codigo_region);
+  if (codRegion) {
+      params.append("field:codigo_region", codRegion);
   }
   
-  if (datos.codigo_provincia) {
-      params.append("field:codigo_provincia", datos.codigo_provincia);
+  if (codprovincia) {
+      params.append("field:codigo_provincia", codprovincia);
   }
   
-  if (datos.codigo_comuna) {
-      params.append("field:codigo_comuna", datos.codigo_comuna);
+  if (codcomuna) {
+      params.append("field:codigo_comuna", codcomuna);
   }
   
   // Datos de inspección
