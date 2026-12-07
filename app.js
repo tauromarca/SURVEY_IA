@@ -798,11 +798,41 @@ No inventes datos que no estén en el dictado.`
       params.append("field:ubicacion", `${lat} ${lon}`);
     }
 
-    // Reemplazar los signos + por %20
-    const querySurvey123 = params.toString().replace(/\+/g, "%20");
-
-    urlGeneradaWeb = `https://survey123.arcgis.com/share/${SURVEY_ITEM_ID}?${querySurvey123}`;
-    urlGeneradaDesktop = `arcgis-survey123://?itemID=${SURVEY_ITEM_ID}&${querySurvey123}`;
+   // ============================================================
+  // GENERAR URL SURVEY123 WEB
+  // ============================================================
+  
+  urlGeneradaWeb =
+      `https://survey123.arcgis.com/share/${SURVEY_ITEM_ID}?${querySurvey123}`;
+  
+  
+  // ============================================================
+  // GENERAR URL SURVEY123 ESCRITORIO
+  // Para geopoint se utiliza center=LATITUD,LONGITUD
+  // ============================================================
+  
+  const paramsDesktop = new URLSearchParams();
+  
+  // Copiar todos los campos excepto el geopoint.
+  for (const [clave, valor] of params.entries()) {
+      if (clave !== "field:ubicacion") {
+          paramsDesktop.append(clave, valor);
+      }
+  }
+  
+  // Agregar ubicación mediante el parámetro center.
+  if (lat !== null && lon !== null) {
+      paramsDesktop.append("center", `${lat},${lon}`);
+  }
+  
+  urlGeneradaDesktop =
+      `arcgis-survey123://?itemID=${SURVEY_ITEM_ID}&${paramsDesktop.toString()}`;
+      
+      // Reemplazar los signos + por %20
+      const querySurvey123 = params.toString().replace(/\+/g, "%20");
+  
+ //     urlGeneradaWeb = `https://survey123.arcgis.com/share/${SURVEY_ITEM_ID}?${querySurvey123}`;
+ //     urlGeneradaDesktop = `arcgis-survey123://?itemID=${SURVEY_ITEM_ID}&${querySurvey123}`;
 
     statusDiv.textContent = "✅ Procesamiento completado. Elige dónde abrir el formulario.";
     resultadoBox.style.display = "block";
