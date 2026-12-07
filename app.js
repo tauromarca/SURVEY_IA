@@ -811,7 +811,7 @@ No inventes datos que no estén en el dictado.`
   
   // Geopoint para Survey123 Web
   if (lat !== null && lon !== null) {
-      params.append("field:ubicacion", `${lat} ${lon}`);
+      params.append("field:coord_url", `${lat} ${lon}`);
   }
   
   // ============================================================
@@ -835,7 +835,7 @@ No inventes datos que no estén en el dictado.`
   
   for (const [clave, valor] of params.entries()) {
   
-      if (clave !== "field:ubicacion") {
+      if (clave !== "field:coord_url") {
           paramsDesktop.append(clave, valor);
       }
   }
