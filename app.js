@@ -768,69 +768,85 @@ No inventes datos que no estén en el dictado.`
       }
     }
 
-    // Parámetros para Survey123 (solo incluye campos con valor).
-    const params = new URLSearchParams();
-    if (datos.inspector) {
-      params.append("field:inspector", datos.inspector);
-    }
-    if (datos.rut_inspector) {
-      params.append("field:rut_inspector", datos.rut_inspector);
-    }
-    if (codRegion) {
-      params.append("field:codigo_region", codRegion);
-    }
-    if (codProvincia) {
-      params.append("field:codigo_provincia", codProvincia);
-    }
-    if (codComuna) {
-      params.append("field:codigo_comuna", codComuna);
-    }
-    if (datos.estado) {
-      params.append("field:estado", datos.estado);
-    }
-    if (datos.cantidad !== null && datos.cantidad !== undefined) {
-      params.append("field:cantidad", datos.cantidad);
-    }
-    if (datos.observaciones) {
-      params.append("field:observaciones", datos.observaciones);
-    }
-    if (lat !== null && lon !== null) {
-      params.append("field:ubicacion", `${lat} ${lon}`);
-    }
+ // ============================================================
+// GENERAR PARÁMETROS SURVEY123
+// ============================================================
 
-   // ============================================================
-  // GENERAR URL SURVEY123 WEB
+  const params = new URLSearchParams();
+  
+  // Datos del inspector
+  if (datos.inspector) {
+      params.append("field:inspector", datos.inspector);
+  }
+  
+  if (datos.rut_inspector) {
+      params.append("field:rut_inspector", datos.rut_inspector);
+  }
+  
+  // Datos territoriales
+  if (datos.codigo_region) {
+      params.append("field:codigo_region", datos.codigo_region);
+  }
+  
+  if (datos.codigo_provincia) {
+      params.append("field:codigo_provincia", datos.codigo_provincia);
+  }
+  
+  if (datos.codigo_comuna) {
+      params.append("field:codigo_comuna", datos.codigo_comuna);
+  }
+  
+  // Datos de inspección
+  if (datos.estado) {
+      params.append("field:estado", datos.estado);
+  }
+  
+  if (datos.cantidad !== null && datos.cantidad !== undefined) {
+      params.append("field:cantidad", datos.cantidad);
+  }
+  
+  if (datos.observaciones) {
+      params.append("field:observaciones", datos.observaciones);
+  }
+  
+  // Geopoint para Survey123 Web
+  if (lat !== null && lon !== null) {
+      params.append("field:ubicacion", `${lat} ${lon}`);
+  }
+  
+  // ============================================================
+  // PRIMERO: CONSTRUIR QUERY SURVEY123
+  // ============================================================
+  
+  const querySurvey123 = params.toString().replace(/\+/g, "%20");
+  
+  // ============================================================
+  // SEGUNDO: GENERAR URL SURVEY123 WEB
   // ============================================================
   
   urlGeneradaWeb =
       `https://survey123.arcgis.com/share/${SURVEY_ITEM_ID}?${querySurvey123}`;
   
-  
   // ============================================================
-  // GENERAR URL SURVEY123 ESCRITORIO
-  // Para geopoint se utiliza center=LATITUD,LONGITUD
+  // TERCERO: GENERAR URL SURVEY123 ESCRITORIO
   // ============================================================
   
   const paramsDesktop = new URLSearchParams();
   
-  // Copiar todos los campos excepto el geopoint.
   for (const [clave, valor] of params.entries()) {
+  
       if (clave !== "field:ubicacion") {
           paramsDesktop.append(clave, valor);
       }
   }
   
-  // Agregar ubicación mediante el parámetro center.
+  // Ubicación inicial del mapa de escritorio
   if (lat !== null && lon !== null) {
       paramsDesktop.append("center", `${lat},${lon}`);
   }
   
   urlGeneradaDesktop =
-      `arcgis-survey123://?itemID=${SURVEY_ITEM_ID}&${paramsDesktop.toString()}`;
-      
-      // Reemplazar los signos + por %20
-  const querySurvey123 = params.toString().replace(/\+/g, "%20");
-  
+      `arcgis-survey123://?itemID=${SURVEY_ITEM_ID}&${paramsDesktop.toString()}`; 
  //     urlGeneradaWeb = `https://survey123.arcgis.com/share/${SURVEY_ITEM_ID}?${querySurvey123}`;
  //     urlGeneradaDesktop = `arcgis-survey123://?itemID=${SURVEY_ITEM_ID}&${querySurvey123}`;
 
