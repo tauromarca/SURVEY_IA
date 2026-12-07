@@ -777,7 +777,7 @@ No inventes datos que no estén en el dictado.`
       params.append("field:rut_inspector", datos.rut_inspector);
     }
     if (codRegion) {
-      params.append("field:region", codRegion);
+      params.append("field:codigo_region", codRegion);
     }
     if (codProvincia) {
       params.append("field:codigo_provincia", codProvincia);
