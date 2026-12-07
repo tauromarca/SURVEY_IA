@@ -848,7 +848,7 @@ No inventes datos que no estén en el dictado.`
   urlGeneradaDesktop =
       `arcgis-survey123://?itemID=${SURVEY_ITEM_ID}&${paramsDesktop.toString()}`; 
  //     urlGeneradaWeb = `https://survey123.arcgis.com/share/${SURVEY_ITEM_ID}?${querySurvey123}`;
- //     urlGeneradaDesktop = `arcgis-survey123://?itemID=${SURVEY_ITEM_ID}&${querySurvey123}`;
+  urlGeneradaDesktop = `arcgis-survey123://?itemID=${SURVEY_ITEM_ID}&${querySurvey123}`;
 
     statusDiv.textContent = "✅ Procesamiento completado. Elige dónde abrir el formulario.";
     resultadoBox.style.display = "block";
