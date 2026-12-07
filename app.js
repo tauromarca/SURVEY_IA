@@ -264,11 +264,11 @@ async function procesarTextoConIA(texto, apiKey) {
                             content: `Eres un asistente para ArcGIS Survey123 en Chile.
 Extrae los datos del texto dictado y devuelve exclusivamente un objeto JSON válido
 con estas claves:
-- "comuna": string de la comuna de Chile
-- "region": string que debes obtener la region de Chile que pertenece la comuna, esto es, si la comuna es El Bosque su region es Region Metropolitana  
-" "provincia": string que debes obtener la provincia de Chile que pertenece la comuna, esto es, si la comuna es camarones su provicnia es Arica  
+- "comuna": string que debes obtener el codigo de la comuna de Chile que se obtienen del nombre de la comuna, ejemplo comuna lampa le pertene el codigo 13302
+- "region": string que debes obtener el codigo region de Chile que pertenece la comuna, esto es, si la comuna es El Bosque su codigo de region es 13  
+" "provincia": string que debes obtener el codigo de provincia de Chile que pertenece la comuna, esto es, si la comuna es camarones su codigo de provincia es 151  
 - "inspector": nombre del inspector como string o null
-- "rut_inspector": rut del inspector como string o null, ejemplo, 19647515-K
+- "rut_inspector": rut del inspector como string o null, ejemplo, se se escribe 9605694 raya K , entonces su traducción es 9605694-K
 - "estado": estrictamente "bueno", "regular", "malo" o null
 - "cantidad": número entero o null
 - "observaciones": string con detalles y número de departamento/oficina si aplica
