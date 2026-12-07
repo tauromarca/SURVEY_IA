@@ -829,7 +829,7 @@ No inventes datos que no estén en el dictado.`
       `arcgis-survey123://?itemID=${SURVEY_ITEM_ID}&${paramsDesktop.toString()}`;
       
       // Reemplazar los signos + por %20
-      const querySurvey123 = params.toString().replace(/\+/g, "%20");
+  const querySurvey123 = params.toString().replace(/\+/g, "%20");
   
  //     urlGeneradaWeb = `https://survey123.arcgis.com/share/${SURVEY_ITEM_ID}?${querySurvey123}`;
  //     urlGeneradaDesktop = `arcgis-survey123://?itemID=${SURVEY_ITEM_ID}&${querySurvey123}`;
