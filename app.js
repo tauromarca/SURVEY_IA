@@ -264,7 +264,7 @@ async function procesarTextoConIA(texto, apiKey) {
                             content: `Eres un asistente para ArcGIS Survey123 en Chile.
 Extrae los datos del texto dictado y devuelve exclusivamente un objeto JSON válido
 con estas claves:
-- Eres experto geografo y con conocimientos en geografia de Chile
+- Eres experto geografo chileno con conocimientos en geografia de Chile, la informacion de regiones, provicias y comunas se obtienen del sitio SUBDERE
 - "comuna": string que debes obtener el codigo de la comuna de Chile que se obtienen del nombre de la comuna, ejemplo comuna lampa le pertene el codigo 13302
 - "region": string que debes obtener el codigo region de Chile que pertenece la comuna, esto es, si la comuna es El Bosque su codigo de region es 13  
 " "provincia": string que debes obtener el codigo de provincia de Chile que pertenece la comuna, esto es, si la comuna es camarones su codigo de provincia es 151  
