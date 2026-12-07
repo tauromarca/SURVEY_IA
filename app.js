@@ -788,12 +788,12 @@ No inventes datos que no estén en el dictado.`
       params.append("field:codigo_region", codRegion);
   }
   
-  if (codprovincia) {
-      params.append("field:codigo_provincia", codprovincia);
+  if (codProvincia) {
+      params.append("field:codigo_provincia", codProvincia);
   }
   
-  if (codcomuna) {
-      params.append("field:codigo_comuna", codcomuna);
+  if (codComuna) {
+      params.append("field:codigo_comuna", codComuna);
   }
   
   // Datos de inspección
